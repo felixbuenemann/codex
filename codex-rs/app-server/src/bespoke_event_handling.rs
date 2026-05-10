@@ -1004,6 +1004,13 @@ pub(crate) async fn apply_bespoke_event_handling(
             // compatibility consumers.
             // App-server v2 receives the canonical TurnItem::McpToolCall lifecycle instead.
         }
+        EventMsg::McpResourceSubscribed(_)
+        | EventMsg::McpResourceUnsubscribed(_)
+        | EventMsg::McpResourceUpdated(_)
+        | EventMsg::McpResourceListChanged(_) => {
+            // Subscription changes are visible through the tool-call or RPC result. Updates are
+            // emitted by the MCP extension and routed by the extension event sink.
+        }
         msg @ (EventMsg::AgentMessageContentDelta(_)
         | EventMsg::PlanDelta(_)
         | EventMsg::ReasoningContentDelta(_)

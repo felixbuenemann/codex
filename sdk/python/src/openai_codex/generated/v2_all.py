@@ -2731,6 +2731,15 @@ class McpAuthStatus(Enum):
     o_auth = "oAuth"
 
 
+class McpResourceListChangedNotification(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    environment_id: Annotated[str | None, Field(alias="environmentId")] = None
+    server: str
+    thread_id: Annotated[str, Field(alias="threadId")]
+
+
 class McpResourceReadTarget(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2743,6 +2752,60 @@ class McpResourceReadTarget(BaseModel):
             description="Null explicitly requests no-auth access, subject to the app's resource policy.",
         ),
     ]
+
+
+class McpResourceSubscribeParams(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    environment_id: Annotated[
+        str | None,
+        Field(
+            alias="environmentId",
+            description="Exact registration scope; omission preserves legacy name-only selection.",
+        ),
+    ] = None
+    server: str
+    thread_id: Annotated[str, Field(alias="threadId")]
+    uri: str
+
+
+class McpResourceSubscribeResponse(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+
+
+class McpResourceUnsubscribeParams(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    environment_id: Annotated[
+        str | None,
+        Field(
+            alias="environmentId",
+            description="Exact registration scope; omission preserves legacy name-only selection.",
+        ),
+    ] = None
+    server: str
+    thread_id: Annotated[str, Field(alias="threadId")]
+    uri: str
+
+
+class McpResourceUnsubscribeResponse(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+
+
+class McpResourceUpdatedNotification(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    environment_id: Annotated[str | None, Field(alias="environmentId")] = None
+    server: str
+    thread_id: Annotated[str, Field(alias="threadId")]
+    uri: str
 
 
 class McpServerConnectionStatus(Enum):
@@ -5014,6 +5077,42 @@ class McpServerEventStreamNotificationServerNotification(BaseModel):
         Field(title="McpServer/event/stream/notificationNotificationMethod"),
     ]
     params: McpServerEventStreamNotification
+
+
+class McpServerResourceUpdatedServerNotification(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    emitted_at_ms: Annotated[
+        int | None,
+        Field(
+            alias="emittedAtMs",
+            description="Unix timestamp (in milliseconds) when app-server emitted this notification.",
+        ),
+    ] = None
+    method: Annotated[
+        Literal["mcpServer/resource/updated"],
+        Field(title="McpServer/resource/updatedNotificationMethod"),
+    ]
+    params: McpResourceUpdatedNotification
+
+
+class McpServerResourceListChangedServerNotification(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    emitted_at_ms: Annotated[
+        int | None,
+        Field(
+            alias="emittedAtMs",
+            description="Unix timestamp (in milliseconds) when app-server emitted this notification.",
+        ),
+    ] = None
+    method: Annotated[
+        Literal["mcpServer/resource/listChanged"],
+        Field(title="McpServer/resource/listChangedNotificationMethod"),
+    ]
+    params: McpResourceListChangedNotification
 
 
 class RemoteControlStatusChangedServerNotification(BaseModel):
@@ -8360,6 +8459,30 @@ class ConfigMcpServerReloadRequest(BaseModel):
         Literal["config/mcpServer/reload"], Field(title="Config/mcpServer/reloadRequestMethod")
     ]
     params: Annotated[None, Field(None)] = None
+
+
+class McpServerResourceSubscribeRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    id: RequestId
+    method: Annotated[
+        Literal["mcpServer/resource/subscribe"],
+        Field(title="McpServer/resource/subscribeRequestMethod"),
+    ]
+    params: McpResourceSubscribeParams
+
+
+class McpServerResourceUnsubscribeRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    id: RequestId
+    method: Annotated[
+        Literal["mcpServer/resource/unsubscribe"],
+        Field(title="McpServer/resource/unsubscribeRequestMethod"),
+    ]
+    params: McpResourceUnsubscribeParams
 
 
 class McpServerToolCallRequest(BaseModel):
@@ -14360,6 +14483,8 @@ class ClientRequest(
         | ConfigMcpServerReloadRequest
         | McpServerStatusListRequest
         | McpServerResourceReadRequest
+        | McpServerResourceSubscribeRequest
+        | McpServerResourceUnsubscribeRequest
         | McpServerToolCallRequest
         | WindowsSandboxSetupStartRequest
         | WindowsSandboxReadinessRequest
@@ -14473,6 +14598,8 @@ class ClientRequest(
         | ConfigMcpServerReloadRequest
         | McpServerStatusListRequest
         | McpServerResourceReadRequest
+        | McpServerResourceSubscribeRequest
+        | McpServerResourceUnsubscribeRequest
         | McpServerToolCallRequest
         | WindowsSandboxSetupStartRequest
         | WindowsSandboxReadinessRequest
@@ -14752,6 +14879,8 @@ class ServerNotification(
         | McpServerOauthLoginCompletedServerNotification
         | McpServerStartupStatusUpdatedServerNotification
         | McpServerEventStreamNotificationServerNotification
+        | McpServerResourceUpdatedServerNotification
+        | McpServerResourceListChangedServerNotification
         | AccountUpdatedServerNotification
         | AccountGatewayOAuthChangedServerNotification
         | AccountRateLimitsUpdatedServerNotification
@@ -14843,6 +14972,8 @@ class ServerNotification(
         | McpServerOauthLoginCompletedServerNotification
         | McpServerStartupStatusUpdatedServerNotification
         | McpServerEventStreamNotificationServerNotification
+        | McpServerResourceUpdatedServerNotification
+        | McpServerResourceListChangedServerNotification
         | AccountUpdatedServerNotification
         | AccountGatewayOAuthChangedServerNotification
         | AccountRateLimitsUpdatedServerNotification

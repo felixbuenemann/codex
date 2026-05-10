@@ -2793,6 +2793,10 @@ pub(super) fn realtime_text_for_event(msg: &EventMsg) -> Option<RealtimeEventTex
         | EventMsg::ElicitationAbandoned(_)
         | EventMsg::NetworkApprovalResolved { .. }
         | EventMsg::PermissionReplyError { .. }
+        | EventMsg::McpResourceSubscribed(_)
+        | EventMsg::McpResourceUnsubscribed(_)
+        | EventMsg::McpResourceUpdated(_)
+        | EventMsg::McpResourceListChanged(_)
         | EventMsg::WebSearchBegin(_)
         | EventMsg::WebSearchEnd(_)
         | EventMsg::ExecCommandBegin(_)

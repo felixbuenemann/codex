@@ -45,10 +45,12 @@ use codex_protocol::protocol::McpInvocation;
 mod list_mcp_resource_templates;
 mod list_mcp_resources;
 mod read_mcp_resource;
+mod subscription;
 
 pub use list_mcp_resource_templates::ListMcpResourceTemplatesHandler;
 pub use list_mcp_resources::ListMcpResourcesHandler;
 pub use read_mcp_resource::ReadMcpResourceHandler;
+pub use subscription::McpResourceSubscriptionHandler;
 
 fn model_can_access_mcp_server(turn: &TurnContext, server: &str) -> bool {
     turn.config.orchestrator_mcp_enabled || server != CODEX_APPS_MCP_SERVER_NAME

@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "Notification fired when a subscribed MCP resource changes.\n\nCodex does not pre-fetch the resource; the agent will be woken to decide whether to call `read_mcp_resource` itself. The notification is also surfaced to UI clients so they can reflect freshness state.",
+  "properties": {
+    "environmentId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "server": {
+      "type": "string"
+    },
+    "threadId": {
+      "type": "string"
+    },
+    "uri": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "server",
+    "threadId",
+    "uri"
+  ],
+  "title": "McpResourceUpdatedNotification",
+  "type": "object"
+}

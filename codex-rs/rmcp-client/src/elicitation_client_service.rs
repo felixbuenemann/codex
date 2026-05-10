@@ -30,6 +30,7 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use crate::logging_client_handler::LoggingClientHandler;
+use crate::resource_observer::ResourceObserver;
 use crate::rmcp_client::Elicitation;
 use crate::rmcp_client::ElicitationPauseState;
 use crate::rmcp_client::ElicitationResponse;
@@ -144,6 +145,15 @@ impl ElicitationClientService {
             pause_state,
             pending_verifications: Arc::default(),
         }
+    }
+
+    /// Route `notifications/resources/*` from this connection to `resource_observer`.
+    pub(crate) fn with_resource_observer(
+        mut self,
+        resource_observer: Arc<dyn ResourceObserver>,
+    ) -> Self {
+        self.handler.set_resource_observer(resource_observer);
+        self
     }
 
     async fn create_elicitation(

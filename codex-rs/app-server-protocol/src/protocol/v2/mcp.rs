@@ -320,6 +320,66 @@ pub struct McpServerRefreshResponse {}
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
+pub struct McpResourceSubscribeParams {
+    pub thread_id: String,
+    pub server: String,
+    /// Exact registration scope; omission preserves legacy name-only selection.
+    #[ts(optional = nullable)]
+    pub environment_id: Option<String>,
+    pub uri: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpResourceSubscribeResponse {}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpResourceUnsubscribeParams {
+    pub thread_id: String,
+    pub server: String,
+    /// Exact registration scope; omission preserves legacy name-only selection.
+    #[ts(optional = nullable)]
+    pub environment_id: Option<String>,
+    pub uri: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpResourceUnsubscribeResponse {}
+
+/// Notification fired when a subscribed MCP resource changes.
+///
+/// Codex does not pre-fetch the resource; the agent will be woken to decide
+/// whether to call `read_mcp_resource` itself. The notification is also
+/// surfaced to UI clients so they can reflect freshness state.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpResourceUpdatedNotification {
+    pub thread_id: String,
+    pub server: String,
+    pub environment_id: Option<String>,
+    pub uri: String,
+}
+
+/// Notification fired when an MCP server reports
+/// `notifications/resources/list_changed`.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpResourceListChangedNotification {
+    pub thread_id: String,
+    pub server: String,
+    pub environment_id: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
 pub struct McpServerOauthLoginParams {
     pub name: String,
     /// Exact registration scope; omission preserves legacy name-only selection.

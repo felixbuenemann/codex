@@ -1636,6 +1636,19 @@ pub enum EventMsg {
 
     McpToolCallEnd(McpToolCallEndEvent),
 
+    /// Codex successfully subscribed to an MCP resource.
+    McpResourceSubscribed(McpResourceSubscribedEvent),
+
+    /// Codex successfully unsubscribed from an MCP resource.
+    McpResourceUnsubscribed(McpResourceUnsubscribedEvent),
+
+    /// MCP server reported `notifications/resources/updated` for a
+    /// subscribed URI.
+    McpResourceUpdated(McpResourceUpdatedEvent),
+
+    /// MCP server reported `notifications/resources/list_changed`.
+    McpResourceListChanged(McpResourceListChangedEvent),
+
     WebSearchBegin(WebSearchBeginEvent),
 
     WebSearchEnd(WebSearchEndEvent),
@@ -4326,6 +4339,57 @@ pub struct McpStartupCompleteEvent {
 pub struct McpStartupFailure {
     pub server: String,
     pub error: String,
+}
+
+/// Sent when Codex successfully issues `resources/subscribe` against an MCP
+/// server.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema, TS)]
+pub struct McpResourceSubscribedEvent {
+    pub server: String,
+    /// Environment that owns `server`, for environment-scoped registrations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub environment_id: Option<String>,
+    pub uri: String,
+}
+
+/// Sent when Codex successfully issues `resources/unsubscribe`, or when the
+/// underlying transport drops a previously active subscription.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema, TS)]
+pub struct McpResourceUnsubscribedEvent {
+    pub server: String,
+    /// Environment that owns `server`, for environment-scoped registrations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub environment_id: Option<String>,
+    pub uri: String,
+}
+
+/// `notifications/resources/updated` was received from a subscribed MCP server.
+/// The agent will be woken on the next turn boundary so it can decide whether
+/// to fetch the updated contents (the resource is not pre-fetched).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema, TS)]
+pub struct McpResourceUpdatedEvent {
+    pub thread_id: ThreadId,
+    pub server: String,
+    /// Environment that owns `server`, for environment-scoped registrations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub environment_id: Option<String>,
+    pub uri: String,
+}
+
+/// `notifications/resources/list_changed` was received from an MCP server. The
+/// agent is informed but not woken — the new list is observed lazily on the
+/// next `list_mcp_resources` call.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema, TS)]
+pub struct McpResourceListChangedEvent {
+    pub thread_id: ThreadId,
+    pub server: String,
+    /// Environment that owns `server`, for environment-scoped registrations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub environment_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]

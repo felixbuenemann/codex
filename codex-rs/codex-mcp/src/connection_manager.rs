@@ -53,6 +53,7 @@ use crate::mcp::CODEX_APPS_MCP_SERVER_NAME;
 use crate::mcp::ToolPluginContext;
 use crate::pagination::MAX_CODEX_APPS_TOOL_CATALOG_ITEMS;
 use crate::pagination::MAX_MCP_CATALOG_ITEMS;
+use crate::resource_subscriptions::ResourceSubscriptionRegistry;
 use crate::rmcp_client::AsyncManagedClient;
 use crate::rmcp_client::DEFAULT_STARTUP_TIMEOUT;
 use crate::rmcp_client::DEFAULT_TOOL_TIMEOUT;
@@ -433,6 +434,7 @@ impl McpConnectionSet {
         publication_gate: McpPublicationGate,
         input: McpRuntimeInput,
         elicitation_router: ElicitationRequestRouter,
+        resource_subscriptions: ResourceSubscriptionRegistry,
     ) -> Self {
         let same_owner = previous.as_ref().is_some_and(|state| state.same_owner);
         let previous = previous.map(|state| state.connections);
@@ -1080,6 +1082,7 @@ impl McpConnectionSet {
                 catalog_item_limit,
                 connection_pool,
                 publish_apps,
+                resource_subscriptions.clone(),
             );
             // A forced reconnect must also wait for the previously published helper to exit.
             if let Some(previous) = existing_ema.and_then(|set| set.servers.get(&server_key)) {

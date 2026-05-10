@@ -252,6 +252,13 @@ impl McpResourceClient {
         Self { runtime }
     }
 
+    /// Takes this chat's `notifications/resources/*` receiver. Returns `None` after the first call.
+    pub fn take_resource_notifications(
+        &self,
+    ) -> Option<tokio::sync::mpsc::UnboundedReceiver<crate::McpResourceNotification>> {
+        self.runtime.take_resource_notifications()
+    }
+
     /// Returns the identity of the connection set used by this client.
     pub fn cache_key(&self) -> McpResourceClientCacheKey {
         McpResourceClientCacheKey(Arc::downgrade(&self.runtime.latest_connections()))

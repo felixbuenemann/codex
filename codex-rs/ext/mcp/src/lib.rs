@@ -13,6 +13,7 @@ mod plugin;
 mod plugin_contributor;
 mod plugin_contributor_state;
 mod plugin_providers;
+mod resource_wake;
 mod stream_manager;
 
 pub use codex_core_plugins::PluginListQuery;
@@ -24,6 +25,8 @@ pub use plugin_contributor::install_plugin_providers;
 pub use plugin_contributor::install_plugins;
 pub use plugin_contributor_state::PluginsThreadState;
 pub use plugin_providers::PluginProviders;
+pub use resource_wake::MCP_RESOURCE_UPDATED_TURN_TRIGGER;
+pub use resource_wake::McpResourceWake;
 pub use stream_manager::McpEventStreamManager;
 pub use stream_manager::McpEventStreamUpdate;
 
@@ -61,6 +64,18 @@ impl McpServerContributor<Config> for HostedPluginRuntimeExtension {
 
 pub fn install(builder: &mut ExtensionRegistryBuilder<Config>) {
     builder.mcp_server_contributor(std::sync::Arc::new(HostedPluginRuntimeExtension));
+}
+
+/// Wakes threads when MCP resources they subscribed to change.
+pub fn install_resource_wake(
+    builder: &mut ExtensionRegistryBuilder<Config>,
+    thread_manager: std::sync::Weak<codex_core::ThreadManager>,
+) {
+    let event_sink = builder.event_sink();
+    builder.thread_lifecycle_contributor(std::sync::Arc::new(McpResourceWake::new(
+        thread_manager,
+        event_sink,
+    )));
 }
 
 #[cfg(test)]

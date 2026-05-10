@@ -315,9 +315,15 @@ export type { McpElicitationTitledSingleSelectEnumSchema } from "./McpElicitatio
 export type { McpElicitationUntitledEnumItems } from "./McpElicitationUntitledEnumItems";
 export type { McpElicitationUntitledMultiSelectEnumSchema } from "./McpElicitationUntitledMultiSelectEnumSchema";
 export type { McpElicitationUntitledSingleSelectEnumSchema } from "./McpElicitationUntitledSingleSelectEnumSchema";
+export type { McpResourceListChangedNotification } from "./McpResourceListChangedNotification";
 export type { McpResourceReadParams } from "./McpResourceReadParams";
 export type { McpResourceReadResponse } from "./McpResourceReadResponse";
 export type { McpResourceReadTarget } from "./McpResourceReadTarget";
+export type { McpResourceSubscribeParams } from "./McpResourceSubscribeParams";
+export type { McpResourceSubscribeResponse } from "./McpResourceSubscribeResponse";
+export type { McpResourceUnsubscribeParams } from "./McpResourceUnsubscribeParams";
+export type { McpResourceUnsubscribeResponse } from "./McpResourceUnsubscribeResponse";
+export type { McpResourceUpdatedNotification } from "./McpResourceUpdatedNotification";
 export type { McpServerConnectionStatus } from "./McpServerConnectionStatus";
 export type { McpServerElicitationAction } from "./McpServerElicitationAction";
 export type { McpServerElicitationRequestParams } from "./McpServerElicitationRequestParams";

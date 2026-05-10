@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "properties": {
+    "environmentId": {
+      "description": "Exact registration scope; omission preserves legacy name-only selection.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "server": {
+      "type": "string"
+    },
+    "threadId": {
+      "type": "string"
+    },
+    "uri": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "server",
+    "threadId",
+    "uri"
+  ],
+  "title": "McpResourceUnsubscribeParams",
+  "type": "object"
+}

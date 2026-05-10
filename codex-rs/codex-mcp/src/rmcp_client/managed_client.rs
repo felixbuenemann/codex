@@ -7,8 +7,10 @@ use std::time::Duration;
 use std::time::Instant;
 
 use super::MCP_TOOLS_LIST_DURATION_METRIC;
+use crate::McpServerKey;
 use crate::client_tool_catalog::ClientToolCatalog;
 use crate::connection_pool::ConnectionSharing;
+use crate::resource_subscriptions::ResourceSubscriptionRegistry;
 use crate::runtime::emit_duration;
 use crate::tools::ToolInfo;
 use anyhow::Result;
@@ -38,6 +40,9 @@ pub(crate) struct ManagedClient {
     pub(crate) server_supports_sandbox_state_meta_capability: bool,
     pub(crate) client_supports_network_policy_meta_capability: bool,
     pub(crate) codex_apps_tools_cache_context: Option<ConnectorRuntimeContext<ToolInfo>>,
+    /// This chat's subscription registry, present only when the server advertises
+    /// `resources.subscribe`.
+    pub(crate) resource_subscriptions: Option<ResourceSubscriptionRegistry>,
 }
 
 impl ManagedClient {
@@ -149,6 +154,54 @@ impl ManagedClient {
             }
         })
         .await
+    }
+
+    /// Subscribes this chat to `uri` updates from `server`.
+    ///
+    /// Only legacy-protocol connections support this; shared pooled connections negotiate
+    /// MCP 2026-07-28 and are rejected by the client.
+    pub(crate) async fn subscribe_resource(
+        &self,
+        server: &McpServerKey,
+        uri: &str,
+        timeout: Option<Duration>,
+    ) -> Result<()> {
+        let registry = self.resource_subscription_registry(server)?;
+        // Record first so an update racing the subscribe acknowledgement is not dropped.
+        registry.record_subscribe(server, uri);
+        let result = self
+            .with_active_shared_lease(self.client.subscribe_resource(uri.to_string(), timeout))
+            .await
+            .and_then(std::convert::identity);
+        if result.is_err() {
+            registry.record_unsubscribe(server, uri);
+        }
+        result
+    }
+
+    /// Unsubscribes this chat from `uri`. Local tracking is cleared even if the server call fails.
+    pub(crate) async fn unsubscribe_resource(
+        &self,
+        server: &McpServerKey,
+        uri: &str,
+        timeout: Option<Duration>,
+    ) -> Result<()> {
+        let registry = self.resource_subscription_registry(server)?;
+        registry.record_unsubscribe(server, uri);
+        self.with_active_shared_lease(self.client.unsubscribe_resource(uri.to_string(), timeout))
+            .await?
+    }
+
+    fn resource_subscription_registry(
+        &self,
+        server: &McpServerKey,
+    ) -> Result<&ResourceSubscriptionRegistry> {
+        self.resource_subscriptions.as_ref().ok_or_else(|| {
+            anyhow!(
+                "MCP server '{}' does not advertise resource subscriptions",
+                server.name()
+            )
+        })
     }
 
     pub(crate) async fn listed_catalog(&self) -> (Vec<ToolInfo>, Option<Arc<serde_json::Value>>) {

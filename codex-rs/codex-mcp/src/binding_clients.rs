@@ -101,6 +101,30 @@ impl McpBindingClients {
             .with_context(|| format!("resources/read failed for `{server}` ({uri})"))
     }
 
+    pub(crate) async fn subscribe_resource(&self, server: &McpServerKey, uri: &str) -> Result<()> {
+        let managed = self
+            .client(server)
+            .ok_or_else(|| anyhow!("MCP server '{server}' was not ready for this step"))?;
+        managed
+            .subscribe_resource(server, uri, managed.tool_timeout)
+            .await
+            .with_context(|| format!("resources/subscribe failed for `{server}` ({uri})"))
+    }
+
+    pub(crate) async fn unsubscribe_resource(
+        &self,
+        server: &McpServerKey,
+        uri: &str,
+    ) -> Result<()> {
+        let managed = self
+            .client(server)
+            .ok_or_else(|| anyhow!("MCP server '{server}' was not ready for this step"))?;
+        managed
+            .unsubscribe_resource(server, uri, managed.tool_timeout)
+            .await
+            .with_context(|| format!("resources/unsubscribe failed for `{server}` ({uri})"))
+    }
+
     pub(crate) async fn list_all_resources(
         &self,
         include_server: impl Fn(&McpServerKey) -> bool,

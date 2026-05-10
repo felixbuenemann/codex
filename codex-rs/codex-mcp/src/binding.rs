@@ -172,6 +172,24 @@ impl McpBinding {
             self.connections.read_resource(server, params).await
         }
     }
+
+    /// Subscribes this chat to `notifications/resources/updated` for `uri` on `server`.
+    pub async fn subscribe_resource(&self, server: &McpServerKey, uri: &str) -> Result<()> {
+        if self.clients.client(server).is_some() {
+            self.clients.subscribe_resource(server, uri).await
+        } else {
+            self.connections.subscribe_resource(server, uri).await
+        }
+    }
+
+    /// Cancels a previous [`Self::subscribe_resource`]. Safe to call for unknown URIs.
+    pub async fn unsubscribe_resource(&self, server: &McpServerKey, uri: &str) -> Result<()> {
+        if self.clients.client(server).is_some() {
+            self.clients.unsubscribe_resource(server, uri).await
+        } else {
+            self.connections.unsubscribe_resource(server, uri).await
+        }
+    }
 }
 
 impl fmt::Debug for McpBinding {

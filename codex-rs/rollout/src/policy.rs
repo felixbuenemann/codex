@@ -216,6 +216,10 @@ fn persisted_event_msg(
         | EventMsg::RealtimeConversationListVoicesResponse(_)
         | EventMsg::McpStartupUpdate(_)
         | EventMsg::McpStartupComplete(_)
+        | EventMsg::McpResourceSubscribed(_)
+        | EventMsg::McpResourceUnsubscribed(_)
+        | EventMsg::McpResourceUpdated(_)
+        | EventMsg::McpResourceListChanged(_)
         | EventMsg::WebSearchBegin(_)
         | EventMsg::PlanUpdate(_)
         | EventMsg::ShutdownComplete

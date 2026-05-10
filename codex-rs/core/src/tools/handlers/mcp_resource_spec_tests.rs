@@ -94,3 +94,39 @@ fn read_mcp_resource_tool_matches_expected_spec() {
         })
     );
 }
+
+#[test]
+fn subscription_tools_require_server_and_uri() {
+    for (name, build) in [
+        (
+            "subscribe_mcp_resource",
+            create_subscribe_mcp_resource_tool as fn(bool) -> ToolSpec,
+        ),
+        (
+            "unsubscribe_mcp_resource",
+            create_unsubscribe_mcp_resource_tool as fn(bool) -> ToolSpec,
+        ),
+    ] {
+        for (include_environment_id, expected_properties) in [
+            (false, vec!["server", "uri"]),
+            (true, vec!["environment_id", "server", "uri"]),
+        ] {
+            let ToolSpec::Function(tool) = build(include_environment_id) else {
+                panic!("{name} should be a function tool");
+            };
+            assert_eq!(tool.name, name);
+            assert_eq!(
+                tool.parameters.required.as_deref(),
+                Some(["server".to_string(), "uri".to_string()].as_slice())
+            );
+            assert_eq!(
+                tool.parameters
+                    .properties
+                    .expect("subscription tools expose properties")
+                    .into_keys()
+                    .collect::<Vec<_>>(),
+                expected_properties
+            );
+        }
+    }
+}

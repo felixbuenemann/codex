@@ -3069,6 +3069,54 @@
       ],
       "type": "object"
     },
+    "McpResourceListChangedNotification": {
+      "description": "Notification fired when an MCP server reports `notifications/resources/list_changed`.",
+      "properties": {
+        "environmentId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "threadId"
+      ],
+      "type": "object"
+    },
+    "McpResourceUpdatedNotification": {
+      "description": "Notification fired when a subscribed MCP resource changes.\n\nCodex does not pre-fetch the resource; the agent will be woken to decide whether to call `read_mcp_resource` itself. The notification is also surfaced to UI clients so they can reflect freshness state.",
+      "properties": {
+        "environmentId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "threadId",
+        "uri"
+      ],
+      "type": "object"
+    },
     "McpServerEventNotification": {
       "properties": {
         "method": {
@@ -8823,6 +8871,46 @@
         "params"
       ],
       "title": "McpServer/event/stream/notificationNotification",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "enum": [
+            "mcpServer/resource/updated"
+          ],
+          "title": "McpServer/resource/updatedNotificationMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/McpResourceUpdatedNotification"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "title": "McpServer/resource/updatedNotification",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "enum": [
+            "mcpServer/resource/listChanged"
+          ],
+          "title": "McpServer/resource/listChangedNotificationMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/McpResourceListChangedNotification"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "title": "McpServer/resource/listChangedNotification",
       "type": "object"
     },
     {

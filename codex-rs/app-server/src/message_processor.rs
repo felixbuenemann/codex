@@ -1977,6 +1977,16 @@ impl MessageProcessor {
                     .mcp_resource_read(&request_id, params)
                     .await
             }
+            ClientRequest::McpResourceSubscribe { params, .. } => {
+                self.mcp_processor
+                    .mcp_resource_subscribe(&request_id, params)
+                    .await
+            }
+            ClientRequest::McpResourceUnsubscribe { params, .. } => {
+                self.mcp_processor
+                    .mcp_resource_unsubscribe(&request_id, params)
+                    .await
+            }
             ClientRequest::McpServerEventStreamStart { params, .. } => {
                 let ready = event_stream_ready.ok_or_else(|| {
                     internal_error("MCP event subscription was not reserved before startup")

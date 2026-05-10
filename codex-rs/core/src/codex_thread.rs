@@ -1819,6 +1819,36 @@ impl CodexThread {
         Ok(serde_json::to_value(result)?)
     }
 
+    /// Subscribes this thread to `uri` change notifications from an MCP server.
+    pub async fn subscribe_mcp_resource(
+        &self,
+        server: &str,
+        environment_id: Option<&str>,
+        uri: &str,
+    ) -> anyhow::Result<()> {
+        self.session.refresh_mcp_if_dirty().await;
+        self.session
+            .services
+            .mcp_runtime
+            .latest_subscribe_resource(server, environment_id, uri)
+            .await
+    }
+
+    /// Cancels a previous [`Self::subscribe_mcp_resource`].
+    pub async fn unsubscribe_mcp_resource(
+        &self,
+        server: &str,
+        environment_id: Option<&str>,
+        uri: &str,
+    ) -> anyhow::Result<()> {
+        self.session.refresh_mcp_if_dirty().await;
+        self.session
+            .services
+            .mcp_runtime
+            .latest_unsubscribe_resource(server, environment_id, uri)
+            .await
+    }
+
     /// Inspects one server through this thread's current MCP connection.
     pub async fn mcp_server_status_snapshot(
         &self,

@@ -1405,6 +1405,18 @@ client_request_definitions! {
         response: v2::McpServerEventStreamStopResponse,
     },
 
+    McpResourceSubscribe => "mcpServer/resource/subscribe" {
+        params: v2::McpResourceSubscribeParams,
+        serialization: thread_id(params.thread_id),
+        response: v2::McpResourceSubscribeResponse,
+    },
+
+    McpResourceUnsubscribe => "mcpServer/resource/unsubscribe" {
+        params: v2::McpResourceUnsubscribeParams,
+        serialization: thread_id(params.thread_id),
+        response: v2::McpResourceUnsubscribeResponse,
+    },
+
     McpServerToolCall => "mcpServer/tool/call" {
         params: v2::McpServerToolCallParams,
         serialization: thread_id(params.thread_id),
@@ -2185,6 +2197,8 @@ server_notification_definitions! {
     McpServerStatusUpdated => "mcpServer/startupStatus/updated" (v2::McpServerStatusUpdatedNotification),
     #[experimental("mcpServer/event/stream/notification")]
     McpServerEventStream => "mcpServer/event/stream/notification" (v2::McpServerEventStreamNotification),
+    McpResourceUpdated => "mcpServer/resource/updated" (v2::McpResourceUpdatedNotification),
+    McpResourceListChanged => "mcpServer/resource/listChanged" (v2::McpResourceListChangedNotification),
     AccountUpdated => "account/updated" (v2::AccountUpdatedNotification),
     GatewayOAuthChanged => "account/gatewayOAuth/changed" (v2::GatewayOAuthChangedNotification),
     AccountRateLimitsUpdated => "account/rateLimits/updated" (v2::AccountRateLimitsUpdatedNotification),

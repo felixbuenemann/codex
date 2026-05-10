@@ -3,6 +3,8 @@ use std::sync::Weak;
 use std::time::Duration;
 
 use codex_analytics::AnalyticsEventsClient;
+use codex_app_server_protocol::McpResourceListChangedNotification;
+use codex_app_server_protocol::McpResourceUpdatedNotification;
 use codex_app_server_protocol::ServerNotification;
 use codex_app_server_protocol::ThreadGoal;
 use codex_app_server_protocol::ThreadGoalUpdatedNotification;
@@ -119,6 +121,7 @@ pub(crate) fn thread_extensions(
     } else {
         codex_guardian_v3::install_shadow(&mut builder, thread_manager.clone(), board_host);
     }
+    codex_mcp_extension::install_resource_wake(&mut builder, thread_manager.clone());
     codex_guardian_v2::install(&mut builder, auth_manager.clone(), thread_manager);
     codex_memories_extension::install(&mut builder, codex_otel::global());
     codex_mcp_extension::install(&mut builder);
@@ -188,6 +191,22 @@ pub(crate) async fn send_thread_warning(
 struct AppServerExtensionEventSink {
     outgoing: Arc<OutgoingMessageSender>,
     thread_state_manager: ThreadStateManager,
+}
+
+impl AppServerExtensionEventSink {
+    /// Delivers a notification to the connections subscribed to `thread_id`.
+    fn send_thread_notification(&self, thread_id: ThreadId, notification: ServerNotification) {
+        let outgoing = Arc::clone(&self.outgoing);
+        let thread_state_manager = self.thread_state_manager.clone();
+        tokio::spawn(async move {
+            let subscribed_connection_ids = thread_state_manager
+                .subscribed_connection_ids(thread_id)
+                .await;
+            ThreadScopedOutgoingMessageSender::new(outgoing, subscribed_connection_ids, thread_id)
+                .send_server_notification(notification)
+                .await;
+        });
+    }
 }
 
 const MAX_EXTENSION_WARNING_BYTES: usize = 256;
@@ -261,6 +280,31 @@ impl ExtensionEventSink for AppServerExtensionEventSink {
                         ))
                         .await;
                 });
+            }
+            EventMsg::McpResourceUpdated(update) => {
+                let thread_id = update.thread_id;
+                self.send_thread_notification(
+                    thread_id,
+                    ServerNotification::McpResourceUpdated(McpResourceUpdatedNotification {
+                        thread_id: thread_id.to_string(),
+                        server: update.server,
+                        environment_id: update.environment_id,
+                        uri: update.uri,
+                    }),
+                );
+            }
+            EventMsg::McpResourceListChanged(change) => {
+                let thread_id = change.thread_id;
+                self.send_thread_notification(
+                    thread_id,
+                    ServerNotification::McpResourceListChanged(
+                        McpResourceListChangedNotification {
+                            thread_id: thread_id.to_string(),
+                            server: change.server,
+                            environment_id: change.environment_id,
+                        },
+                    ),
+                );
             }
             msg => {
                 tracing::debug!(event_id = %event.id, ?msg, "dropping unsupported extension event");

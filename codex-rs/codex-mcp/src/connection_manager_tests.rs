@@ -1,6 +1,7 @@
 use super::*;
 use crate::McpServerExposure;
 use crate::McpServerKey;
+use crate::resource_subscriptions::ResourceSubscriptionRegistry;
 #[path = "connection_manager/network_policy_tests.rs"]
 mod network_policy_tests;
 #[path = "connection_manager/startup_wait_tests.rs"]
@@ -564,6 +565,7 @@ async fn create_test_managed_client(tools: Vec<ToolInfo>) -> ManagedClient {
         server_supports_sandbox_state_meta_capability: false,
         client_supports_network_policy_meta_capability: false,
         codex_apps_tools_cache_context: None,
+        resource_subscriptions: None,
     }
 }
 
@@ -1007,6 +1009,7 @@ pub(crate) async fn create_test_manager_with_ready_apps_client(
         server_supports_sandbox_state_meta_capability: false,
         client_supports_network_policy_meta_capability: false,
         codex_apps_tools_cache_context: Some(cache_context.clone()),
+        resource_subscriptions: None,
     };
     let approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
     let permission_profile = Constrained::allow_any(PermissionProfile::default());
@@ -2343,6 +2346,7 @@ async fn shared_apps_snapshot_requires_writable_discovery_and_a_shared_cache() -
                 elicitation_lifecycle: None,
             },
             ElicitationRequestRouter::default(),
+            ResourceSubscriptionRegistry::default(),
         )
         .await;
         let tools = manager.list_all_tools().await;
@@ -2435,6 +2439,7 @@ async fn hosted_apps_protocol_mode_is_independent_of_generic_mode() -> anyhow::R
                 elicitation_lifecycle: None,
             },
             ElicitationRequestRouter::default(),
+            ResourceSubscriptionRegistry::default(),
         )
         .await;
 
@@ -2608,6 +2613,7 @@ async fn codex_apps_extension_does_not_share_host_owned_tools_cache() -> anyhow:
                 elicitation_lifecycle: None,
             },
             ElicitationRequestRouter::default(),
+            ResourceSubscriptionRegistry::default(),
         )
         .await;
 
@@ -5435,6 +5441,7 @@ async fn executor_owned_chatgpt_mcp_accepts_only_safe_explicit_authorization() -
                 elicitation_lifecycle: None,
             },
             ElicitationRequestRouter::default(),
+            ResourceSubscriptionRegistry::default(),
         )
         .await;
         let error = match manager.test_client("fake-first-party").client().await {
@@ -5604,6 +5611,7 @@ async fn assert_host_mcp_commands_blocked(executors: &[(&str, &str)]) {
             elicitation_lifecycle: None,
         },
         ElicitationRequestRouter::default(),
+        ResourceSubscriptionRegistry::default(),
     )
     .await;
 
@@ -5874,6 +5882,27 @@ fn mcp_init_error_display_reports_generic_errors() {
     assert_eq!(expected, display);
 }
 
+#[tokio::test]
+async fn subscribe_resource_returns_error_for_unknown_server() {
+    let approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
+    let permission_profile = Constrained::allow_any(PermissionProfile::default());
+    let manager = McpConnectionSet::new_uninitialized(
+        &approval_policy,
+        &permission_profile,
+        /*prefix_mcp_tool_names*/ true,
+    );
+
+    let err = manager
+        .subscribe_resource(&McpServerKey::unscoped("missing"), "memo://x")
+        .await
+        .expect_err("subscribe should fail for unknown server");
+    let message = format!("{err:#}");
+    assert!(
+        message.contains("missing"),
+        "expected error to mention server name, got: {message}"
+    );
+}
+
 #[test]
 fn mcp_init_error_display_quotes_server_names() {
     let github_config: McpServerConfig = serde_json::from_value(serde_json::json!({
@@ -6083,6 +6112,7 @@ async fn reconcile_reusable_server_with_mcp_config(
             elicitation_lifecycle: None,
         },
         ElicitationRequestRouter::default(),
+        ResourceSubscriptionRegistry::default(),
     )
     .await
 }
@@ -6443,6 +6473,7 @@ async fn reconciliation_reuses_connection_without_relisting_regular_tools() -> a
         server_supports_sandbox_state_meta_capability: false,
         client_supports_network_policy_meta_capability: false,
         codex_apps_tools_cache_context: None,
+        resource_subscriptions: None,
     };
     let runtime_context = reusable_server_runtime_context();
     let mut config = reusable_server_config("http://127.0.0.1:1");
@@ -7075,6 +7106,7 @@ async fn reconciliation_replaces_connection_when_protocol_mode_changes() {
             elicitation_lifecycle: None,
         },
         ElicitationRequestRouter::default(),
+        ResourceSubscriptionRegistry::default(),
     )
     .await;
 
@@ -7140,6 +7172,7 @@ async fn reconciliation_reuses_legacy_stdio_server_when_modern_protocol_is_enabl
             elicitation_lifecycle: None,
         },
         ElicitationRequestRouter::default(),
+        ResourceSubscriptionRegistry::default(),
     )
     .await;
 

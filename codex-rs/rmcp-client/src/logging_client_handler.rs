@@ -19,6 +19,8 @@ use tracing::error;
 use tracing::info;
 use tracing::warn;
 
+use crate::resource_observer::ResourceObserver;
+use crate::resource_observer::noop_observer;
 use crate::rmcp_client::Elicitation;
 use crate::rmcp_client::SendElicitation;
 
@@ -26,6 +28,7 @@ use crate::rmcp_client::SendElicitation;
 pub(crate) struct LoggingClientHandler {
     client_info: ClientConfig,
     send_elicitation: Arc<SendElicitation>,
+    resource_observer: Arc<dyn ResourceObserver>,
 }
 
 impl LoggingClientHandler {
@@ -33,7 +36,12 @@ impl LoggingClientHandler {
         Self {
             client_info,
             send_elicitation: Arc::new(send_elicitation),
+            resource_observer: noop_observer(),
         }
+    }
+
+    pub(crate) fn set_resource_observer(&mut self, resource_observer: Arc<dyn ResourceObserver>) {
+        self.resource_observer = resource_observer;
     }
 }
 
@@ -77,10 +85,12 @@ impl ClientHandler for LoggingClientHandler {
         _context: NotificationContext<RoleClient>,
     ) {
         info!("MCP server resource updated (uri: {})", params.uri);
+        self.resource_observer.on_resource_updated(params);
     }
 
     async fn on_resource_list_changed(&self, _context: NotificationContext<RoleClient>) {
         info!("MCP server resource list changed");
+        self.resource_observer.on_resource_list_changed();
     }
 
     async fn on_tool_list_changed(&self, _context: NotificationContext<RoleClient>) {

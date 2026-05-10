@@ -73,6 +73,7 @@ use crate::event_stream::McpEventStreamOpener;
 use crate::mcp::CODEX_APPS_MCP_SERVER_NAME;
 use crate::resource_client::McpResourceServerCacheKey;
 use crate::resource_origin::ResourceOrigins;
+use crate::resource_subscriptions::ResourceSubscriptionRegistry;
 use crate::server::EffectiveMcpServer;
 use crate::tool_catalog_cache::McpToolCatalogCache;
 use crate::tools::ToolInfo;
@@ -145,6 +146,7 @@ pub struct McpRuntime {
     reconnect_pending: AtomicBool,
     resource_cache_generation: AtomicU64,
     elicitation_router: ElicitationRequestRouter,
+    resource_subscriptions: ResourceSubscriptionRegistry,
     resource_origins: Mutex<ResourceOrigins>,
     ema_auth: OnceLock<crate::ema_auth::EmaAuthContext>,
 }
@@ -332,6 +334,7 @@ impl McpRuntime {
             reconnect_pending: AtomicBool::new(false),
             resource_cache_generation: AtomicU64::new(0),
             elicitation_router: ElicitationRequestRouter::default(),
+            resource_subscriptions: ResourceSubscriptionRegistry::default(),
             resource_origins: Mutex::default(),
             ema_auth: OnceLock::new(),
         }
@@ -493,6 +496,7 @@ impl McpRuntime {
                 publication_gate,
                 input,
                 self.elicitation_router.clone(),
+                self.resource_subscriptions.clone(),
             ))
             .await,
         );
@@ -555,6 +559,13 @@ impl McpRuntime {
     }
 
     /// Ensures the next refresh creates fresh connections for every configured server.
+    /// Takes this chat's resource-notification receiver. Returns `None` after the first call.
+    pub(crate) fn take_resource_notifications(
+        &self,
+    ) -> Option<tokio::sync::mpsc::UnboundedReceiver<crate::McpResourceNotification>> {
+        self.resource_subscriptions.take_notifications()
+    }
+
     pub fn reconnect_on_next_refresh(&self) {
         self.reconnect_pending.store(true, Ordering::Release);
     }
@@ -923,6 +934,37 @@ impl McpRuntime {
         environment_id: Option<&str>,
         params: ReadResourceRequestParams,
     ) -> anyhow::Result<ReadResourceResult> {
+        let (current, key) = self.latest_server(server, environment_id)?;
+        current.connections.read_resource(&key, params).await
+    }
+
+    /// Subscribes this chat to `uri` updates through the latest published connections.
+    pub async fn latest_subscribe_resource(
+        &self,
+        server: &str,
+        environment_id: Option<&str>,
+        uri: &str,
+    ) -> anyhow::Result<()> {
+        let (current, key) = self.latest_server(server, environment_id)?;
+        current.connections.subscribe_resource(&key, uri).await
+    }
+
+    /// Cancels a subscription made through [`Self::latest_subscribe_resource`].
+    pub async fn latest_unsubscribe_resource(
+        &self,
+        server: &str,
+        environment_id: Option<&str>,
+        uri: &str,
+    ) -> anyhow::Result<()> {
+        let (current, key) = self.latest_server(server, environment_id)?;
+        current.connections.unsubscribe_resource(&key, uri).await
+    }
+
+    fn latest_server(
+        &self,
+        server: &str,
+        environment_id: Option<&str>,
+    ) -> anyhow::Result<(Arc<PublishedMcpRuntime>, McpServerKey)> {
         let current = self.current.load_full();
         let key = current
             .config
@@ -933,7 +975,7 @@ impl McpRuntime {
                     .resolve_server_key(server, environment_id)
             })
             .ok_or_else(|| anyhow::anyhow!("unknown MCP server '{server}'"))?;
-        current.connections.read_resource(&key, params).await
+        Ok((current, key))
     }
 
     pub async fn latest_call_tool_without_attribution(

@@ -100,6 +100,58 @@ impl McpRequestProcessor {
             .map(|()| None)
     }
 
+    pub(crate) async fn mcp_resource_subscribe(
+        &self,
+        request_id: &ConnectionRequestId,
+        params: McpResourceSubscribeParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        let McpResourceSubscribeParams {
+            thread_id,
+            server,
+            environment_id,
+            uri,
+        } = params;
+        let (_, thread) = self.load_thread(&thread_id).await?;
+        let outgoing = Arc::clone(&self.outgoing);
+        let response_request_id = request_id.clone();
+        let task = async move {
+            let result = thread
+                .subscribe_mcp_resource(&server, environment_id.as_deref(), &uri)
+                .await
+                .map(|()| McpResourceSubscribeResponse {})
+                .map_err(mcp_operation_error);
+            outgoing.send_result(response_request_id, result).await;
+        };
+        self.spawn_mcp_request(request_id, task).await;
+        Ok(None)
+    }
+
+    pub(crate) async fn mcp_resource_unsubscribe(
+        &self,
+        request_id: &ConnectionRequestId,
+        params: McpResourceUnsubscribeParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        let McpResourceUnsubscribeParams {
+            thread_id,
+            server,
+            environment_id,
+            uri,
+        } = params;
+        let (_, thread) = self.load_thread(&thread_id).await?;
+        let outgoing = Arc::clone(&self.outgoing);
+        let response_request_id = request_id.clone();
+        let task = async move {
+            let result = thread
+                .unsubscribe_mcp_resource(&server, environment_id.as_deref(), &uri)
+                .await
+                .map(|()| McpResourceUnsubscribeResponse {})
+                .map_err(mcp_operation_error);
+            outgoing.send_result(response_request_id, result).await;
+        };
+        self.spawn_mcp_request(request_id, task).await;
+        Ok(None)
+    }
+
     async fn mcp_server_refresh_response(
         &self,
         _params: Option<()>,

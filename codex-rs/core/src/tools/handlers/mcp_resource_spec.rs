@@ -127,6 +127,62 @@ fn resource_tool_spec(
     ToolSpec::Function(tool)
 }
 
+fn subscribe_uri_properties() -> BTreeMap<String, JsonSchema> {
+    BTreeMap::from([
+        (
+            "server".to_string(),
+            JsonSchema::string(Some(
+                "MCP server name exactly as configured. Must match the 'server' field returned by list_mcp_resources."
+                    .to_string(),
+            )),
+        ),
+        (
+            "uri".to_string(),
+            JsonSchema::string(Some(
+                "Resource URI. Must be a URI returned by list_mcp_resources or expanded from a list_mcp_resource_templates entry."
+                    .to_string(),
+            )),
+        ),
+    ])
+}
+
+pub fn create_subscribe_mcp_resource_tool(include_environment_id: bool) -> ToolSpec {
+    let tool = ResponsesApiTool {
+        name: "subscribe_mcp_resource".to_string(),
+        description: "Subscribe to change notifications for an MCP resource. The server must support resource subscriptions. \
+             When the resource changes you are woken with a developer message naming the changed server and URI; \
+             call read_mcp_resource yourself if you need the new contents."
+            .to_string(),
+        strict: false,
+        defer_loading: None,
+        parameters: JsonSchema::object(
+            subscribe_uri_properties(),
+            Some(vec!["server".to_string(), "uri".to_string()]),
+            Some(false.into()),
+        ),
+        output_schema: None,
+    };
+    resource_tool_spec(tool, /*messages*/ None, include_environment_id)
+}
+
+pub fn create_unsubscribe_mcp_resource_tool(include_environment_id: bool) -> ToolSpec {
+    let tool = ResponsesApiTool {
+        name: "unsubscribe_mcp_resource".to_string(),
+        description:
+            "Cancel a previous subscribe_mcp_resource call. Safe to call even if the URI was never subscribed."
+                .to_string(),
+        strict: false,
+        defer_loading: None,
+        parameters: JsonSchema::object(
+            subscribe_uri_properties(),
+            Some(vec!["server".to_string(), "uri".to_string()]),
+            Some(false.into()),
+        ),
+        output_schema: None,
+    };
+    resource_tool_spec(tool, /*messages*/ None, include_environment_id)
+}
+
 #[cfg(test)]
 #[path = "mcp_resource_spec_tests.rs"]
 mod tests;

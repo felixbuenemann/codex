@@ -218,6 +218,7 @@ async fn discovery_retries_remember_offers_across_transports() -> anyhow::Result
                 Implementation::new("test", "1"),
             ),
             send_elicitation: Arc::new(Box::new(|_, _| panic!("unexpected elicitation"))),
+            resource_observer: crate::resource_observer::noop_observer(),
         };
         let transport = RmcpClient::create_pending_transport(&client.transport_recipe).await?;
         let result = client

@@ -61,6 +61,7 @@ use crate::ParentMcpBindings;
 use crate::ResolvedMcpCatalog;
 use crate::ResolvedMcpServer;
 use crate::connection_manager::McpConnectionSet;
+use crate::resource_subscriptions::ResourceSubscriptionRegistry;
 use crate::runtime::McpPublicationGate;
 use crate::runtime::McpRuntimeContext;
 use crate::runtime::McpRuntimeInput;
@@ -544,6 +545,7 @@ pub async fn read_mcp_resource(
             elicitation_lifecycle: None,
         },
         crate::elicitation::ElicitationRequestRouter::default(),
+        ResourceSubscriptionRegistry::default(),
     )
     .await;
 
@@ -641,6 +643,7 @@ pub async fn collect_mcp_server_status_snapshot_with_detail(
             elicitation_lifecycle: None,
         },
         crate::elicitation::ElicitationRequestRouter::default(),
+        ResourceSubscriptionRegistry::default(),
     )
     .await;
 

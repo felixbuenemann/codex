@@ -544,6 +544,7 @@ impl ServerHandler for TestToolServer {
             .enable_tools()
             .enable_tool_list_changed()
             .enable_resources()
+            .enable_resources_subscribe()
             .build();
         capabilities.experimental = Some(BTreeMap::from([(
             SANDBOX_STATE_CAPABILITY.to_string(),
@@ -677,6 +678,39 @@ impl ServerHandler for TestToolServer {
         Ok(ListResourceTemplatesResult::with_all_items(
             (*self.resource_templates).clone(),
         ))
+    }
+
+    async fn subscribe(
+        &self,
+        params: rmcp::model::SubscribeRequestParams,
+        context: rmcp::service::RequestContext<rmcp::service::RoleServer>,
+    ) -> Result<(), McpError> {
+        if params.uri != MEMO_URI {
+            return Err(McpError::resource_not_found(
+                "resource_not_found",
+                Some(json!({ "uri": params.uri })),
+            ));
+        }
+        // Emit one update notification shortly after to exercise the client
+        // observer wiring. This is the lowest-overhead way to drive the
+        // round-trip without standing up a full pub-sub fixture.
+        let peer = context.peer.clone();
+        let uri = params.uri.clone();
+        task::spawn(async move {
+            sleep(Duration::from_millis(10)).await;
+            let _ = peer
+                .notify_resource_updated(rmcp::model::ResourceUpdatedNotificationParam::new(uri))
+                .await;
+        });
+        Ok(())
+    }
+
+    async fn unsubscribe(
+        &self,
+        _params: rmcp::model::UnsubscribeRequestParams,
+        _context: rmcp::service::RequestContext<rmcp::service::RoleServer>,
+    ) -> Result<(), McpError> {
+        Ok(())
     }
 
     async fn read_resource(

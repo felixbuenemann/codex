@@ -35,6 +35,8 @@ from .v2_all import ItemCompletedNotification
 from .v2_all import ItemGuardianApprovalReviewCompletedNotification
 from .v2_all import ItemGuardianApprovalReviewStartedNotification
 from .v2_all import ItemStartedNotification
+from .v2_all import McpResourceListChangedNotification
+from .v2_all import McpResourceUpdatedNotification
 from .v2_all import McpServerEventStreamNotification
 from .v2_all import McpServerOauthLoginCompletedNotification
 from .v2_all import McpServerStatusUpdatedNotification
@@ -123,6 +125,8 @@ KnownNotificationPayload: TypeAlias = (
     | ItemGuardianApprovalReviewCompletedNotification
     | ItemGuardianApprovalReviewStartedNotification
     | ItemStartedNotification
+    | McpResourceListChangedNotification
+    | McpResourceUpdatedNotification
     | McpServerEventStreamNotification
     | McpServerOauthLoginCompletedNotification
     | McpServerStatusUpdatedNotification
@@ -218,6 +222,8 @@ NOTIFICATION_MODELS: dict[str, type[KnownNotificationPayload]] = {
     "item/started": ItemStartedNotification,
     "mcpServer/event/stream/notification": McpServerEventStreamNotification,
     "mcpServer/oauthLogin/completed": McpServerOauthLoginCompletedNotification,
+    "mcpServer/resource/listChanged": McpResourceListChangedNotification,
+    "mcpServer/resource/updated": McpResourceUpdatedNotification,
     "mcpServer/startupStatus/updated": McpServerStatusUpdatedNotification,
     "model/rerouted": ModelReroutedNotification,
     "model/safetyBuffering/updated": ModelSafetyBufferingUpdatedNotification,

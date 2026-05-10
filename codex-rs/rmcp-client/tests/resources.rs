@@ -6,6 +6,8 @@ use std::time::Duration;
 use codex_rmcp_client::ElicitationAction;
 use codex_rmcp_client::ElicitationResponse;
 use codex_rmcp_client::LocalStdioServerLauncher;
+use codex_rmcp_client::ResourceObserver;
+use codex_rmcp_client::ResourceUpdatedNotificationParam;
 use codex_rmcp_client::RmcpClient;
 use codex_rmcp_client::mcp_error;
 use codex_utils_cargo_bin::CargoBinError;
@@ -21,6 +23,8 @@ use rmcp::model::ProtocolVersion;
 use rmcp::model::ReadResourceRequestParams;
 use rmcp::model::ResourceContents;
 use serde_json::json;
+use std::sync::Mutex;
+use tokio::sync::Notify;
 
 const RESOURCE_URI: &str = "memo://codex/example-note";
 
@@ -40,6 +44,12 @@ fn init_params() -> InitializeRequestParams {
 }
 
 async fn resource_client() -> anyhow::Result<RmcpClient> {
+    resource_client_with_observer(Arc::new(RecordingObserver::default())).await
+}
+
+async fn resource_client_with_observer(
+    observer: Arc<dyn ResourceObserver>,
+) -> anyhow::Result<RmcpClient> {
     let client = RmcpClient::new_stdio_client(
         stdio_server_bin()?.into(),
         Vec::<OsString>::new(),
@@ -51,7 +61,7 @@ async fn resource_client() -> anyhow::Result<RmcpClient> {
     .await?;
 
     client
-        .initialize(
+        .initialize_with_resource_observer(
             init_params(),
             Some(Duration::from_secs(5)),
             Box::new(|_, _| {
@@ -64,6 +74,7 @@ async fn resource_client() -> anyhow::Result<RmcpClient> {
                 }
                 .boxed()
             }),
+            observer,
         )
         .await?;
 
@@ -140,5 +151,58 @@ async fn rmcp_client_preserves_each_resource_error() -> anyhow::Result<()> {
             ))
         );
     }
+    Ok(())
+}
+
+#[derive(Default)]
+struct RecordingObserver {
+    updated_uris: Mutex<Vec<String>>,
+    notified: Notify,
+}
+
+impl ResourceObserver for RecordingObserver {
+    fn on_resource_updated(&self, params: ResourceUpdatedNotificationParam) {
+        self.updated_uris
+            .lock()
+            .expect("observer mutex")
+            .push(params.uri);
+        self.notified.notify_one();
+    }
+
+    fn on_resource_list_changed(&self) {}
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn rmcp_client_subscribe_round_trips_resource_update() -> anyhow::Result<()> {
+    let observer = Arc::new(RecordingObserver::default());
+    let client = resource_client_with_observer(observer.clone()).await?;
+
+    client
+        .subscribe_resource(RESOURCE_URI.to_string(), Some(Duration::from_secs(5)))
+        .await?;
+
+    // The test server emits resources/updated shortly after subscribe; wait with a
+    // generous bound to avoid flakes under load.
+    tokio::time::timeout(Duration::from_secs(2), observer.notified.notified())
+        .await
+        .expect("expected resource update notification");
+
+    assert_eq!(
+        *observer.updated_uris.lock().expect("observer mutex"),
+        vec![RESOURCE_URI.to_string()]
+    );
+    assert_eq!(
+        client.subscribed_resource_uris().await,
+        vec![RESOURCE_URI.to_string()]
+    );
+
+    client
+        .unsubscribe_resource(RESOURCE_URI.to_string(), Some(Duration::from_secs(5)))
+        .await?;
+    assert_eq!(
+        client.subscribed_resource_uris().await,
+        Vec::<String>::new()
+    );
+
     Ok(())
 }

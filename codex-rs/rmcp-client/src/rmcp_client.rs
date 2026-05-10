@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::ffi::OsString;
@@ -56,7 +57,9 @@ use rmcp::model::RequestMetaObject;
 use rmcp::model::RequestParamsMeta;
 use rmcp::model::ServerPeerInfo;
 use rmcp::model::ServerResult;
+use rmcp::model::SubscribeRequestParams;
 use rmcp::model::Tool;
+use rmcp::model::UnsubscribeRequestParams;
 use rmcp::service::ClientCacheConfig;
 use rmcp::service::ClientServiceExt;
 use rmcp::service::RequestHandle;
@@ -106,6 +109,8 @@ use crate::oauth_refresh_mode::McpOAuthRefreshMode;
 use crate::ordered_byte_transport::OrderedByteTransport;
 use crate::protocol_mode::McpProtocolMode;
 use crate::request_cancellation::RequestCancellation;
+use crate::resource_observer::ResourceObserver;
+use crate::resource_observer::noop_observer;
 use crate::startup_error::is_authentication_required_error;
 use crate::stdio_server_launcher::StdioProcessSlot;
 use crate::stdio_server_launcher::StdioServerCommand;
@@ -253,6 +258,7 @@ struct InitializeContext {
     timeout: Option<Duration>,
     client_info: InitializeRequestParams,
     send_elicitation: Arc<SendElicitation>,
+    resource_observer: Arc<dyn ResourceObserver>,
 }
 
 #[derive(Clone)]
@@ -501,6 +507,9 @@ pub struct RmcpClient {
     elicitation_pause_state: ElicitationPauseState,
     tool_list_revision: Arc<AtomicU64>,
     cancel_requests_on_drop: AtomicBool,
+    /// URIs we have an outstanding `resources/subscribe` for. Re-issued after
+    /// session recovery so wakeups continue to fire across reconnects.
+    resource_subscriptions: Mutex<BTreeSet<String>>,
 }
 
 impl RmcpClient {
@@ -614,6 +623,7 @@ impl RmcpClient {
             elicitation_pause_state: ElicitationPauseState::new(),
             tool_list_revision: Arc::default(),
             cancel_requests_on_drop: AtomicBool::new(false),
+            resource_subscriptions: Mutex::new(BTreeSet::new()),
         })
     }
 
@@ -690,6 +700,7 @@ impl RmcpClient {
             elicitation_pause_state: ElicitationPauseState::new(),
             tool_list_revision: Arc::default(),
             cancel_requests_on_drop: AtomicBool::new(false),
+            resource_subscriptions: Mutex::new(BTreeSet::new()),
         })
     }
 
@@ -802,22 +813,41 @@ impl RmcpClient {
             elicitation_pause_state: ElicitationPauseState::new(),
             tool_list_revision: Arc::default(),
             cancel_requests_on_drop: AtomicBool::new(false),
+            resource_subscriptions: Mutex::new(BTreeSet::new()),
         })
     }
 
-    /// Perform the initialization handshake with the MCP server.
-    /// https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle#initialization
-    #[instrument(level = "trace", skip_all)]
+    /// Perform the initialization handshake with the MCP server using a no-op
+    /// resource observer.
+    ///
+    /// Prefer [`Self::initialize_with_resource_observer`] when the caller cares
+    /// about `notifications/resources/updated` or
+    /// `notifications/resources/list_changed`.
     pub async fn initialize(
         &self,
         params: InitializeRequestParams,
         timeout: Option<Duration>,
         send_elicitation: SendElicitation,
     ) -> Result<ServerPeerInfo> {
+        self.initialize_with_resource_observer(params, timeout, send_elicitation, noop_observer())
+            .await
+    }
+
+    /// Perform the initialization handshake with the MCP server.
+    /// https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle#initialization
+    #[instrument(level = "trace", skip_all)]
+    pub async fn initialize_with_resource_observer(
+        &self,
+        params: InitializeRequestParams,
+        timeout: Option<Duration>,
+        send_elicitation: SendElicitation,
+        resource_observer: Arc<dyn ResourceObserver>,
+    ) -> Result<ServerPeerInfo> {
         let context = InitializeContext {
             timeout,
             client_info: params,
             send_elicitation: Arc::new(send_elicitation),
+            resource_observer,
         };
         let pending_transport = {
             let mut guard = self.state.lock().await;
@@ -1157,6 +1187,71 @@ impl RmcpClient {
             .await?;
         self.persist_oauth_tokens().await;
         Ok(result)
+    }
+
+    /// Send `resources/subscribe` for `uri` and remember it so the subscription
+    /// can be re-issued after session recovery.
+    // Legacy-only rmcp API; gated to pre-2026-07-28 sessions.
+    #[allow(deprecated)]
+    pub async fn subscribe_resource(&self, uri: String, timeout: Option<Duration>) -> Result<()> {
+        self.ensure_legacy_resource_subscriptions().await?;
+        self.refresh_oauth_if_needed().await?;
+        let params = SubscribeRequestParams::new(uri.clone());
+        self.run_service_operation("resources/subscribe", timeout, move |service| {
+            let params = params.clone();
+            async move { service.subscribe(params).await }.boxed()
+        })
+        .await?;
+        self.resource_subscriptions.lock().await.insert(uri);
+        self.persist_oauth_tokens().await;
+        Ok(())
+    }
+
+    /// Send `resources/unsubscribe` for `uri` and forget it from the recovery
+    /// registry, even when the server call fails, so callers can use this for
+    /// best-effort cleanup.
+    // Legacy-only rmcp API; gated to pre-2026-07-28 sessions.
+    #[allow(deprecated)]
+    pub async fn unsubscribe_resource(&self, uri: String, timeout: Option<Duration>) -> Result<()> {
+        self.ensure_legacy_resource_subscriptions().await?;
+        self.refresh_oauth_if_needed().await?;
+        let params = UnsubscribeRequestParams::new(uri.clone());
+        let result = self
+            .run_service_operation("resources/unsubscribe", timeout, move |service| {
+                let params = params.clone();
+                async move { service.unsubscribe(params).await }.boxed()
+            })
+            .await;
+        self.resource_subscriptions.lock().await.remove(&uri);
+        self.persist_oauth_tokens().await;
+        result
+    }
+
+    /// `resources/subscribe` exists only before MCP 2026-07-28, which uses `subscriptions/listen`.
+    async fn ensure_legacy_resource_subscriptions(&self) -> Result<()> {
+        let session = self.current_session().await?;
+        if session
+            .service
+            .peer()
+            .peer_info()
+            .is_some_and(|info| info.protocol_version == ProtocolVersion::V_2026_07_28)
+        {
+            return Err(anyhow!(
+                "resource subscriptions are not supported yet on MCP 2026-07-28 connections, which use subscriptions/listen"
+            ));
+        }
+        Ok(())
+    }
+
+    /// Snapshot of currently subscribed resource URIs. Primarily for tests and
+    /// for callers that need to surface subscription state in UIs.
+    pub async fn subscribed_resource_uris(&self) -> Vec<String> {
+        self.resource_subscriptions
+            .lock()
+            .await
+            .iter()
+            .cloned()
+            .collect()
     }
 
     /// Builds metadata against the session that sends each attempt, including a recovery retry.
@@ -1839,6 +1934,7 @@ impl RmcpClient {
                 Box::new(move |id, request| send_elicitation(id, request)),
                 self.elicitation_pause_state.clone(),
             )
+            .with_resource_observer(Arc::clone(&initialize_context.resource_observer))
         };
         let lifecycle = self.protocol_mode.client_lifecycle();
         let session_expired = CancellationToken::new();
@@ -2362,7 +2458,48 @@ impl RmcpClient {
         // Match the original ordering: release recovery before selecting the current
         // generation, so shutdown or another recovery can still win the race.
         drop(recovery_guard);
-        self.current_session().await
+        let session = self.current_session().await?;
+        self.reissue_resource_subscriptions(&session, initialize_context.timeout)
+            .await;
+        Ok(session)
+    }
+
+    /// Re-send `resources/subscribe` for every URI we believed was active
+    /// before the transport dropped. Best-effort: failures are logged but
+    /// otherwise ignored, mirroring how rmcp itself treats post-recovery
+    /// state restoration. Bypasses [`Self::run_service_operation`] to avoid
+    /// re-entering the session-recovery wrapper from within recovery itself.
+    async fn reissue_resource_subscriptions(
+        &self,
+        session: &ReadySession,
+        timeout: Option<Duration>,
+    ) {
+        let uris: Vec<String> = self
+            .resource_subscriptions
+            .lock()
+            .await
+            .iter()
+            .cloned()
+            .collect();
+        if uris.is_empty() {
+            return;
+        }
+        for uri in uris {
+            #[allow(deprecated)] // Only legacy sessions record subscriptions.
+            let call = session
+                .service
+                .subscribe(SubscribeRequestParams::new(uri.clone()));
+            let result = match timeout {
+                Some(duration) => match time::timeout(duration, call).await {
+                    Ok(result) => result.map_err(|err| anyhow!("{err}")),
+                    Err(_) => Err(anyhow!("timed out re-subscribing to {uri}")),
+                },
+                None => call.await.map_err(|err| anyhow!("{err}")),
+            };
+            if let Err(error) = result {
+                warn!("failed to re-subscribe to MCP resource {uri} after recovery: {error}");
+            }
+        }
     }
 }
 

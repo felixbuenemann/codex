@@ -188,6 +188,22 @@ impl McpConnectionSet {
             .with_context(|| format!("resources/read failed for `{server}` ({uri})"))
     }
 
+    pub async fn subscribe_resource(&self, server: &McpServerKey, uri: &str) -> Result<()> {
+        let (managed, timeout) = self.client(server).await?;
+        managed
+            .subscribe_resource(server, uri, timeout)
+            .await
+            .with_context(|| format!("resources/subscribe failed for `{server}` ({uri})"))
+    }
+
+    pub async fn unsubscribe_resource(&self, server: &McpServerKey, uri: &str) -> Result<()> {
+        let (managed, timeout) = self.client(server).await?;
+        managed
+            .unsubscribe_resource(server, uri, timeout)
+            .await
+            .with_context(|| format!("resources/unsubscribe failed for `{server}` ({uri})"))
+    }
+
     pub(crate) fn server_environment_id(&self, server: &McpServerKey) -> Option<&str> {
         self.server(server)
             .map(|view| view.metadata.environment_id.as_str())

@@ -54,6 +54,7 @@ use crate::mcp::CODEX_APPS_MCP_SERVER_NAME;
 use crate::mcp::ToolPluginContext;
 use crate::openai_docs_source_attribution::maybe_with_openai_docs_source_attribution;
 use crate::pagination::collect_paginated_with_limit;
+use crate::resource_subscriptions::ResourceSubscriptionRegistry;
 use crate::runtime::McpRuntimeContext;
 use crate::runtime::emit_duration;
 use crate::server::EffectiveMcpServer;
@@ -338,6 +339,7 @@ struct ManagedClientStartup {
     startup_complete: Arc<AtomicBool>,
     startup_warning_emitted: Option<Arc<AtomicBool>>,
     server_capabilities: Arc<StdMutex<Option<serde_json::Value>>>,
+    resource_subscriptions: ResourceSubscriptionRegistry,
 }
 
 impl ManagedClientStartup {
@@ -375,6 +377,7 @@ impl ManagedClientStartup {
             startup_complete,
             startup_warning_emitted,
             server_capabilities,
+            resource_subscriptions,
         } = self.clone();
         let server_name = server_key.name().to_owned();
         let is_codex_apps_mcp_server = server_name == CODEX_APPS_MCP_SERVER_NAME;
@@ -442,6 +445,7 @@ impl ManagedClientStartup {
                         auth_changes,
                         catalog_item_limit,
                         server_capabilities,
+                        resource_subscriptions,
                     },
                 )
                 .await
@@ -578,6 +582,7 @@ impl AsyncManagedClient {
         catalog_item_limit: usize,
         connection_pool: Option<(crate::McpConnectionPool, ConnectionKey)>,
         publish_apps: Option<watch::Sender<Option<std::sync::Weak<RmcpClient>>>>,
+        resource_subscriptions: ResourceSubscriptionRegistry,
     ) -> Self {
         let server_name = server_key.name().to_owned();
         let is_codex_apps_mcp_server = server_name == CODEX_APPS_MCP_SERVER_NAME;
@@ -628,6 +633,7 @@ impl AsyncManagedClient {
             startup_complete: Arc::clone(&startup_complete),
             startup_warning_emitted: startup_warning_emitted.clone(),
             server_capabilities: Arc::clone(&server_capabilities),
+            resource_subscriptions,
         });
         let (client, connection_slot) = if let Some((pool, key)) = connection_pool {
             let slot = Arc::new(ConnectionSlot::default());
@@ -1253,7 +1259,9 @@ async fn start_server_task(
         auth_changes,
         catalog_item_limit,
         server_capabilities,
+        resource_subscriptions,
     } = params;
+    let resource_observer = resource_subscriptions.observer_for_server(server_key.clone());
     let send_elicitation = elicitation_requests.make_sender(
         server_key,
         server_name.clone(),
@@ -1291,7 +1299,12 @@ async fn start_server_task(
     let requested_capabilities = params.capabilities.clone();
     let started_at = Instant::now();
     let initialize_result = client
-        .initialize(params, Some(startup_timeout), send_elicitation)
+        .initialize_with_resource_observer(
+            params,
+            Some(startup_timeout),
+            send_elicitation,
+            resource_observer,
+        )
         .await;
     record_protocol_discovery_metrics(
         client.protocol_mode(),
@@ -1336,6 +1349,14 @@ async fn start_server_task(
     {
         cache_context.disable();
     }
+    // Only servers that advertise `resources.subscribe` get a handle; `None` means unsupported.
+    let resource_subscriptions = initialize_result
+        .capabilities
+        .resources
+        .as_ref()
+        .and_then(|resources| resources.subscribe)
+        .unwrap_or(false)
+        .then_some(resource_subscriptions);
     let server_supports_sandbox_state_meta_capability = initialize_result
         .capabilities
         .experimental
@@ -1426,6 +1447,7 @@ async fn start_server_task(
         server_supports_sandbox_state_meta_capability,
         client_supports_network_policy_meta_capability: client_supports_network_policy_meta,
         codex_apps_tools_cache_context,
+        resource_subscriptions,
     };
 
     Ok(managed)
@@ -1531,6 +1553,7 @@ struct StartServerTaskParams {
     client_mcp_extensions: ClientMcpExtensions,
     auth_changes: Option<watch::Receiver<AuthChangeState>>,
     catalog_item_limit: usize,
+    resource_subscriptions: ResourceSubscriptionRegistry,
 }
 
 #[allow(clippy::too_many_arguments)]

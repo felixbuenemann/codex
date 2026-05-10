@@ -4259,6 +4259,54 @@
             },
             "method": {
               "enum": [
+                "mcpServer/resource/subscribe"
+              ],
+              "title": "McpServer/resource/subscribeRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/McpResourceSubscribeParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "McpServer/resource/subscribeRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/RequestId"
+            },
+            "method": {
+              "enum": [
+                "mcpServer/resource/unsubscribe"
+              ],
+              "title": "McpServer/resource/unsubscribeRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/McpResourceUnsubscribeParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "McpServer/resource/unsubscribeRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/RequestId"
+            },
+            "method": {
+              "enum": [
                 "mcpServer/tool/call"
               ],
               "title": "McpServer/tool/callRequestMethod",
@@ -11922,6 +11970,30 @@
       ],
       "type": "string"
     },
+    "McpResourceListChangedNotification": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "description": "Notification fired when an MCP server reports `notifications/resources/list_changed`.",
+      "properties": {
+        "environmentId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "threadId"
+      ],
+      "title": "McpResourceListChangedNotification",
+      "type": "object"
+    },
     "McpResourceReadParams": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "properties": {
@@ -12024,6 +12096,100 @@
         "connectorId",
         "linkId"
       ],
+      "type": "object"
+    },
+    "McpResourceSubscribeParams": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "properties": {
+        "environmentId": {
+          "description": "Exact registration scope; omission preserves legacy name-only selection.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "threadId",
+        "uri"
+      ],
+      "title": "McpResourceSubscribeParams",
+      "type": "object"
+    },
+    "McpResourceSubscribeResponse": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "McpResourceSubscribeResponse",
+      "type": "object"
+    },
+    "McpResourceUnsubscribeParams": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "properties": {
+        "environmentId": {
+          "description": "Exact registration scope; omission preserves legacy name-only selection.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "threadId",
+        "uri"
+      ],
+      "title": "McpResourceUnsubscribeParams",
+      "type": "object"
+    },
+    "McpResourceUnsubscribeResponse": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "McpResourceUnsubscribeResponse",
+      "type": "object"
+    },
+    "McpResourceUpdatedNotification": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "description": "Notification fired when a subscribed MCP resource changes.\n\nCodex does not pre-fetch the resource; the agent will be woken to decide whether to call `read_mcp_resource` itself. The notification is also surfaced to UI clients so they can reflect freshness state.",
+      "properties": {
+        "environmentId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "threadId",
+        "uri"
+      ],
+      "title": "McpResourceUpdatedNotification",
       "type": "object"
     },
     "McpServerConnectionStatus": {
@@ -19227,6 +19393,46 @@
             "params"
           ],
           "title": "McpServer/event/stream/notificationNotification",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "enum": [
+                "mcpServer/resource/updated"
+              ],
+              "title": "McpServer/resource/updatedNotificationMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/McpResourceUpdatedNotification"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "title": "McpServer/resource/updatedNotification",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "enum": [
+                "mcpServer/resource/listChanged"
+              ],
+              "title": "McpServer/resource/listChangedNotificationMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/McpResourceListChangedNotification"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "title": "McpServer/resource/listChangedNotification",
           "type": "object"
         },
         {
